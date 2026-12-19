@@ -1,0 +1,47 @@
+name: bench-x86
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      BASE: 2b2715700        # develop
+      HEAD_REPO: https://github.com/g4lb/json
+      HEAD_REF: bench-cand
+    steps:
+      - uses: actions/checkout@v4
+      - name: Machine
+        run: |
+          lscpu | head -20; g++ --version | head -1; nproc
+      - name: Sources
+        run: |
+          git clone -q https://github.com/nlohmann/json base && git -C base checkout -q $BASE
+          git clone -q --branch $HEAD_REF $HEAD_REPO cand
+          git -C base log --oneline -1; git -C cand log --oneline -3
+          sudo apt-get install -y -qq ninja-build > /dev/null
+      - name: Build
+        run: |
+          for s in base cand; do
+            cmake -S $s/tests/benchmarks -B b-$s -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_CXX_COMPILER=g++ -DJSON_BENCHMARK_INCLUDE_DIR=$PWD/$s/single_include > /dev/null
+            ninja -C b-$s json_benchmarks > /dev/null
+          done
+          g++ -std=c++17 -O2 -Ib-base/_deps/benchmark-src/include ci/memcmp_bench.cpp \
+            b-base/_deps/benchmark-build/src/libbenchmark.a -lpthread -o memcmp_bench
+      - name: memcmp
+        run: |
+          ./memcmp_bench --benchmark_min_time=0.2s --benchmark_repetitions=5 --benchmark_report_aggregates_only=true \
+            | grep median | tee memcmp.txt
+      - name: Full suite, interleaved
+        run: |
+          python3 ci/compare.py --old-bin $PWD/b-base/json_benchmarks --new-bin $PWD/b-cand/json_benchmarks \
+            --count 10 --min-time 0.1s | tee compare.md
+          cat compare.md >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-x86
+          path: |
+            compare.md
+            memcmp.txt
