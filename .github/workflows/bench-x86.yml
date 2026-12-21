@@ -6,10 +6,14 @@ jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [bench-keys, bench-aa]
     env:
       BASE: 2b2715700        # develop
       HEAD_REPO: https://github.com/g4lb/json
-      HEAD_REF: bench-cand
+      HEAD_REF: ${{ matrix.ref }}
     steps:
       - uses: actions/checkout@v4
       - name: Machine
@@ -41,7 +45,7 @@ jobs:
           cat compare.md >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: bench-x86
+          name: bench-x86-${{ matrix.ref }}
           path: |
             compare.md
             memcmp.txt
