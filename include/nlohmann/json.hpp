@@ -5666,7 +5666,7 @@ public:
                 case value_t::number_float:
                     return lhs.m_data.m_value.number_float == rhs.m_data.m_value.number_float;
                 case value_t::string:
-                    return detail::strings_equal(*lhs.m_data.m_value.string, *rhs.m_data.m_value.string);
+                    return *lhs.m_data.m_value.string == *rhs.m_data.m_value.string;
                 case value_t::object:
                 case value_t::array:
                 case value_t::binary:

@@ -270,14 +270,8 @@ JSON_HEDLEY_ALWAYS_INLINE bool bytes_equal(const char* x, const char* y, std::si
     return true;
 }
 
-/// the same as bytes_equal, but kept out of line, so the callers stay small
-JSON_HEDLEY_NEVER_INLINE inline bool bytes_equal_outlined(const char* x, const char* y, std::size_t n) noexcept
-{
-    return bytes_equal(x, y, n);
-}
-
-/// whether two strings are equal; a std::string is compared with
-/// bytes_equal_outlined, which is faster than memcmp for short strings
+/// whether two object keys are equal; a std::string is compared with
+/// bytes_equal, which is faster than memcmp for short keys
 template<typename StringType>
 inline bool strings_equal(const StringType& a, const StringType& b)
 {
@@ -286,7 +280,7 @@ inline bool strings_equal(const StringType& a, const StringType& b)
 
 inline bool strings_equal(const std::string& a, const std::string& b) noexcept
 {
-    return a.size() == b.size() && bytes_equal_outlined(a.data(), b.data(), a.size());
+    return a.size() == b.size() && bytes_equal(a.data(), b.data(), a.size());
 }
 
 }  // namespace detail
