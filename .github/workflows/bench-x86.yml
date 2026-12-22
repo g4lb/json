@@ -6,14 +6,11 @@ jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [bench-keys, bench-aa]
     env:
       BASE: 2b2715700        # develop
       HEAD_REPO: https://github.com/g4lb/json
-      HEAD_REF: ${{ matrix.ref }}
+      HEAD_REF: bench-keys
+      ALIGN: -falign-functions=64 -falign-loops=64 -falign-jumps=64
     steps:
       - uses: actions/checkout@v4
       - name: Machine
@@ -31,21 +28,26 @@ jobs:
             cmake -S $s/tests/benchmarks -B b-$s -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_CXX_COMPILER=g++ -DJSON_BENCHMARK_INCLUDE_DIR=$PWD/$s/single_include > /dev/null
             ninja -C b-$s json_benchmarks > /dev/null
+            cmake -S $s/tests/benchmarks -B a-$s -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="$ALIGN" \
+              -DCMAKE_CXX_COMPILER=g++ -DJSON_BENCHMARK_INCLUDE_DIR=$PWD/$s/single_include > /dev/null
+            ninja -C a-$s json_benchmarks > /dev/null
           done
+          grep -c falign a-cand/build.ninja b-cand/build.ninja || true
           g++ -std=c++17 -O2 -Ib-base/_deps/benchmark-src/include ci/memcmp_bench.cpp \
             b-base/_deps/benchmark-build/src/libbenchmark.a -lpthread -o memcmp_bench
-      - name: memcmp
+      - name: Machine code diff (no alignment flags)
         run: |
-          ./memcmp_bench --benchmark_min_time=0.2s --benchmark_repetitions=5 --benchmark_report_aggregates_only=true \
-            | grep median | tee memcmp.txt
+          python3 ci/fndiff.py b-base/json_benchmarks b-cand/json_benchmarks | tee fndiff.txt
+          python3 ci/fndiff.py a-base/json_benchmarks a-cand/json_benchmarks | tee fndiff-aligned.txt
       - name: Full suite, interleaved
         run: |
-          python3 ci/compare.py --old-bin $PWD/b-base/json_benchmarks --new-bin $PWD/b-cand/json_benchmarks \
-            --count 10 --min-time 0.1s | tee compare.md
-          cat compare.md >> $GITHUB_STEP_SUMMARY
+          python3 ci/compare.py --old-bin $PWD/a-base/json_benchmarks --new-bin $PWD/a-cand/json_benchmarks \
+            --count 10 --min-time 0.1s | tee compare-aligned.md
+          cat compare-aligned.md >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: bench-x86-${{ matrix.ref }}
+          name: bench-x86-aligned
           path: |
-            compare.md
-            memcmp.txt
+            compare-aligned.md
+            fndiff.txt
+            fndiff-aligned.txt
