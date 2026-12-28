@@ -20,11 +20,12 @@ jobs:
         run: |
           git clone -q https://github.com/nlohmann/json base && git -C base checkout -q $BASE
           git clone -q --branch $HEAD_REF $HEAD_REPO cand
+          git clone -q --branch bench-prev $HEAD_REPO prev
           git -C base log --oneline -1; git -C cand log --oneline -3
           sudo apt-get install -y -qq ninja-build > /dev/null
       - name: Build
         run: |
-          for s in base cand; do
+          for s in base prev cand; do
             cmake -S $s/tests/benchmarks -B b-$s -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_CXX_COMPILER=g++ -DJSON_BENCHMARK_INCLUDE_DIR=$PWD/$s/single_include > /dev/null
             ninja -C b-$s json_benchmarks > /dev/null
@@ -33,8 +34,12 @@ jobs:
         run: |
           python3 ci/compare.py --old-bin $PWD/b-base/json_benchmarks --new-bin $PWD/b-cand/json_benchmarks \
             --count 21 --min-time 0.2s --filter '^(Equal|Diff)/' | tee compare-equal.md
+          python3 ci/compare.py --old-bin $PWD/b-base/json_benchmarks --new-bin $PWD/b-prev/json_benchmarks \
+            --count 21 --min-time 0.2s --filter '^(Equal|Diff)/' | tee compare-prev.md
           cat compare-equal.md >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
           name: bench-x86-equal
-          path: compare-equal.md
+          path: |
+            compare-equal.md
+            compare-prev.md
